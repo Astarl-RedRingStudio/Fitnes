@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Фитнес-Тренер CRM</title>
+    <style>
+        :root {
+            --bg-body: #121212;
+            --bg-card: #1e1e1e;
+            --bg-input: #2c2c2c;
+            --text-main: #e0e0e0;
+            --text-muted: #aaa;
+            --accent: #bb86fc;
+            --accent-hover: #9a67ea;
+            --border: #444;
+            --danger: #cf6679;
+            --cyan: #03dac6;
+        }
+        body.light-theme {
+            --bg-body: #f5f5f5;
+            --bg-card: #ffffff;
+            --bg-input: #e0e0e0;
+            --text-main: #121212;
+            --text-muted: #666;
+            --accent: #6200ee;
+            --accent-hover: #3700b3;
+            --border: #ccc;
+            --danger: #b00020;
+            --cyan: #018786;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg-body); color: var(--text-main); margin: 0; padding: 20px; transition: background 0.3s, color 0.3s; }
+        .container { max-width: 900px; margin: auto; }
+        h1, h2, h3 { color: var(--accent); }
+        .card { background: var(--bg-card); border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+        input, select, textarea, button { width: 100%; padding: 10px; margin-top: 5px; margin-bottom: 15px; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-main); border-radius: 6px; box-sizing: border-box; font-family: inherit; }
+        button { background: var(--accent); color: #fff; font-weight: bold; cursor: pointer; border: none; transition: 0.2s; }
+        button:hover { background: var(--accent-hover); }
+        button.theme-btn { width: auto; float: right; padding: 5px 15px; background: var(--bg-input); color: var(--text-main); border: 1px solid var(--border); }
+        ul { list-style: none; padding: 0; }
+        li { background: var(--bg-input); margin-bottom: 10px; padding: 15px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+        .client-info { font-weight: bold; color: var(--cyan); }
+        .delete-btn { background: var(--danger); width: auto; padding: 5px 10px; margin: 0; }
+        
+        .rings-container { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 15px; margin: 20px 0; }
+        .ring-wrapper { display: flex; flex-direction: column; align-items: center; }
+        .ring { position: relative; width: 90px; height: 90px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 5px; }
+        .ring::before { content: ''; position: absolute; width: 70px; height: 70px; background: var(--bg-card); border-radius: 50%; }
+        .ring span { position: relative; z-index: 1; font-weight: bold; color: var(--text-main); font-size: 14px; }
+        .ring-label { font-size: 12px; color: var(--text-muted); text-align: center; }
+        
+        .stats { display: flex; gap: 10px; margin-top: 10px; }
+        .stat-box { background: var(--bg-input); padding: 10px; border-radius: 6px; flex: 1; text-align: center; font-size: 14px; }
+        .stat-value { font-size: 20px; font-weight: bold; color: var(--accent); display: block; }
+
+        .history-list, .notes-list { max-height: 200px; overflow-y: auto; background: var(--bg-input); padding: 10px; border-radius: 6px; margin-top: 10px; }
+        .history-item, .note-item { border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 14px; }
+        .history-item:last-child, .note-item:last-child { border-bottom: none; }
+        .history-date, .note-date { color: var(--cyan); font-weight: bold; margin-right: 10px; }
+
+        #weightChartContainer { background: var(--bg-input); padding: 10px; border-radius: 6px; margin-top: 10px; }
+        canvas { width: 100% !important; height: 200px !important; }
+
+        .client-selector { display: flex; gap: 10px; margin-bottom: 20px; }
+        .client-selector select { flex: 1; margin-bottom: 0; }
+        .client-selector button { width: auto; margin-bottom: 0; }
+
+        .status-badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-left: 10px; }
+        .status-active { background: #03dac6; color: #000; }
+        .status-paused { background: #ffb74d; color: #000; }
+        .status-finished { background: #cf6679; color: #fff; }
+
+        .workout-note { font-size: 12px; color: var(--text-muted); margin-top: 5px; font-style: italic; }
+
+        /* Стили для печати отчета */
+        @media print {
+            body * { visibility: hidden; }
+            #printReport, #printReport * { visibility: visible; }
+            #printReport { position: absolute; left: 0; top: 0; width: 100%; background: #fff; color: #000; padding: 20px; }
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button class="theme-btn no-print" onclick="toggleTheme()">Сменить тему</button>
+        <h1>💪 Фитнес-Тренер CRM</h1>
+
+        <div class="card trainer-select no-print">
+            <h2>Тренер</h2>
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <select id="trainerSelect" onchange="switchTrainer()" style="flex: 1; margin-bottom: 0;"></select>
+                <button onclick="deleteTrainer()" style="background: var(--danger); width: auto; margin-bottom: 0;">Удалить</button>
+            </div>
+            <input type="text" id="newTrainerName" placeholder="Имя нового тренера">
+            <button onclick="addTrainer()">Добавить тренера</button>
+        </div>
+        
+        <div class="card no-print">
+            <h2>Добавить клиента</h2>
+            <input type="text" id="clientName" placeholder="Имя клиента">
+            <input type="text" id="clientGoal" placeholder="Цель (похудение, масса и т.д.)">
+            <input type="number" id="goalWorkouts" placeholder="Цель: тренировок в неделю">
+            <input type="number" id="goalCalories" placeholder="Цель: сжечь ккал">
+            <input type="number" id="goalWater" placeholder="Цель: вода (мл)">
+            <button onclick="addClient()">Добавить клиента</button>
+        </div>
+
+        <div class="card no-print">
+            <h2>Выбрать клиента</h2>
+            <div class="client-selector">
+                <select id="clientSelect" onchange="switchClient()">
+                    <option value="">-- Выберите клиента --</option>
+                </select>
+                <button onclick="closeDetails()" style="background: var(--danger);">Сбросить</button>
+            </div>
+            <ul id="clientList"></ul>
+        </div>
+
+        <div class="card" id="clientDetails" style="display:none;">
+            <div id="printReport">
+                <h2 id="detailName"></h2>
+                <p id="detailGoal"></p>
+                <p>Статус: 
+                    <select id="clientStatusEdit" onchange="updateClientStatus()" class="no-print" style="width: auto; display: inline-block; margin: 0;">
+                        <option value="active">Активен</option>
+                        <option value="paused">На паузе</option>
+                        <option value="finished">Закончил</option>
+                    </select>
+                    <span id="detailStatus" class="status-badge"></span>
+                </p>
+                <p><strong>Следующая тренировка:</strong> <input type="date" id="nextWorkoutDate" onchange="saveNextWorkoutDate()" class="no-print" style="width: auto; display: inline-block; margin: 0;"><span id="nextWorkoutDisplay" style="display:none;"></span></p>
+                
+                <div class="rings-container no-print">
+                    <div class="ring-wrapper"><div class="ring" id="ringWorkouts"><span id="workoutsPercent">0%</span></div><div class="ring-label">Тренировки</div></div>
+                    <div class="ring-wrapper"><div class="ring" id="ringCalories"><span id="caloriesPercent">0%</span></div><div class="ring-label">Калории</div></div>
+                    <div class="ring-wrapper"><div class="ring" id="ringWater"><span id="waterPercent">0%</span></div><div class="ring-label">Вода</div></div>
+                </div>
+
+                <div class="grid">
+                    <div class="no-print">
+                        <h3>Дневник тренировок</h3>
+                        <input type="text" id="exercise" placeholder="Упражнение">
+                        <input type="number" id="sets" placeholder="Подходы">
+                        <input type="number" id="reps" placeholder="Повторения">
+                        <textarea id="workoutNote" rows="2" placeholder="Заметка к упражнению (колено хрустело)"></textarea>
+                        <button onclick="addWorkout()">Добавить тренировку</button>
+                    </div>
+                    <div class="no-print">
+                        <h3>Калории и вода</h3>
+                        <input type="number" id="caloriesIn" placeholder="Съедено (ккал)">
+                        <input type="number" id="caloriesOut" placeholder="Сожжено (ккал)">
+                        <button onclick="addCalories()">Записать калории</button>
+                        <input type="number" id="waterInput" placeholder="Выпито воды (мл)">
+                        <button onclick="addWater()">Записать воду</button>
+                        <div class="stats">
+                            <div class="stat-box">Съедено<span class="stat-value" id="totalIn">0</span></div>
+                            <div class="stat-box">Сожжено<span class="stat-value" id="totalOut">0</span></div>
+                            <div class="stat-box">Вода<span class="stat-value" id="totalWater">0</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <h3>График веса</h3>
+                    <div class="no-print">
+                        <input type="number" id="weightInput" placeholder="Текущий вес (кг)" step="0.1">
+                        <button onclick="addWeight()">Записать вес</button>
+                    </div>
+                    <div id="weightChartContainer">
+                        <canvas id="weightChart"></canvas>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <h3>Заметки тренера</h3>
+                    <div class="no-print">
+                        <textarea id="trainerNotes" rows="2" placeholder="Колено болит, прогресс есть..." onkeydown="if(event.key==='Enter'){event.preventDefault();saveNotes();}"></textarea>
+                        <button onclick="saveNotes()" style="margin-top: 5px;">Сохранить заметку</button>
+                    </div>
+                    <div class="notes-list" id="notesList"></div>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <h3>История по датам</h3>
+                    <div class="history-list" id="historyList"></div>
+                </div>
+                <ul id="workoutList" style="display:none;"></ul>
+            </div>
+
+            <div class="no-print">
+                <button onclick="exportPDF()" style="background: var(--cyan); color: #000; margin-top: 15px;">📄 Экспорт в PDF</button>
+                <button onclick="exportExcel()" style="background: #1e88e5; color: #fff; margin-top: 15px;">📊 Экспорт в Excel</button>
+                <button onclick="closeDetails()" style="background: var(--bg-input); color: var(--text-main); margin-top: 15px;">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        let trainers = JSON.parse(localStorage.getItem('trainers')) || [{ id: 'default', name: 'Основной тренер' }];
+        let currentTrainerId = localStorage.getItem('currentTrainerId') || 'default';
+        let allClients = JSON.parse(localStorage.getItem('allClients')) || {};
+        let currentClientId = null;
+        let chartInstance = null;
+
+        if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-theme');
+
+        function toggleTheme() {
+            document.body.classList.toggle('light-theme');
+            const isLight = document.body.classList.contains('light-theme');
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+            if (currentClientId) renderWeightChart();
+        }
+
+        function saveAll() {
+            localStorage.setItem('trainers', JSON.stringify(trainers));
+            localStorage.setItem('currentTrainerId', currentTrainerId);
+            localStorage.setItem('allClients', JSON.stringify(allClients));
+        }
+
+        function renderTrainers() {
+            const select = document.getElementById('trainerSelect');
+            select.innerHTML = '';
+            trainers.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.name;
+                if (t.id === currentTrainerId) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        function addTrainer() {
+            const name = document.getElementById('newTrainerName').value;
+            if (!name) return alert('Введите имя тренера');
+            const id = 'trainer_' + Date.now();
+            trainers.push({ id, name });
+            currentTrainerId = id;
+            if (!allClients[id]) allClients[id] = [];
+            document.getElementById('newTrainerName').value = '';
+            saveAll();
+            renderTrainers();
+            renderClients();
+            closeDetails();
+        }
+
+        function deleteTrainer() {
+            if (trainers.length <= 1) return alert('Нельзя удалить последнего тренера');
+            if (!confirm('Удалить тренера и всех его клиентов?')) return;
+            const idToDelete = currentTrainerId;
+            trainers = trainers.filter(t => t.id !== idToDelete);
+            delete allClients[idToDelete];
+            currentTrainerId = trainers[0].id;
+            saveAll();
+            renderTrainers();
+            renderClients();
+            closeDetails();
+        }
+
+        function switchTrainer() {
+            currentTrainerId = document.getElementById('trainerSelect').value;
+            saveAll();
+            renderClients();
+            closeDetails();
+        }
+
+        function getClients() {
+            if (!allClients[currentTrainerId]) allClients[currentTrainerId] = [];
+            return allClients[currentTrainerId];
+        }
+
+        function addClient() {
+            const name = document.getElementById('clientName').value;
+            const goal = document.getElementById('clientGoal').value;
+            const goalWorkouts = +document.getElementById('goalWorkouts').value || 3;
+            const goalCalories = +document.getElementById('goalCalories').value || 500;
+            const goalWater = +document.getElementById('goalWater').value || 2000;
+            
+            if (!name) return alert('Введите имя');
+            const clients = getClients();
+            clients.push({ 
+                id: Date.now(), name, goal, status: 'active', goalWorkouts, goalCalories, goalWater,
+                workouts: [], calories: [], water: [], notes: [], weight: [], nextWorkoutDate: ''
+            });
+            saveAll();
+            document.getElementById('clientName').value = '';
+            document.getElementById('clientGoal').value = '';
+            document.getElementById('goalWorkouts').value = '';
+            document.getElementById('goalCalories').value = '';
+            document.getElementById('goalWater').value = '';
+            renderClients();
+        }
+
+        function renderClients() {
+            const list = document.getElementById('clientList');
+            list.innerHTML = '';
+            const clients = getClients();
+            
+            const select = document.getElementById('clientSelect');
+            select.innerHTML = '<option value="">-- Выберите клиента --</option>';
+            clients.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = c.name;
+                if (c.id === currentClientId) opt.selected = true;
+                select.appendChild(opt);
+            });
+
+            clients.forEach(c => {
+                const li = document.createElement('li');
+                const statusText = c.status === 'active' ? 'Активен' : c.status === 'paused' ? 'На паузе' : 'Закончил';
+                const statusClass = c.status === 'active' ? 'status-active' : c.status === 'paused' ? 'status-paused' : 'status-finished';
+                li.innerHTML = `<span class="client-info">${c.name}</span> <span>${c.goal || ''}</span> <span class="status-badge ${statusClass}">${statusText}</span>`;
+                li.onclick = () => switchClientById(c.id);
+                const del = document.createElement('button');
+                del.textContent = 'Удалить';
+                del.className = 'delete-btn';
+                del.onclick = (e) => { e.stopPropagation(); deleteClient(c.id); };
+                li.appendChild(del);
+                list.appendChild(li);
+            });
+        }
+
+        function switchClient() {
+            const id = document.getElementById('clientSelect').value;
+            if (!id) { closeDetails(); return; }
+            switchClientById(+id);
+        }
+
+        function switchClientById(id) {
+            currentClientId = id;
+            const c = getClients().find(cl => cl.id === id);
+            if (!c) return;
+            document.getElementById('clientDetails').style.display = 'block';
+            document.getElementById('detailName').textContent = c.name;
+            document.getElementById('detailGoal').textContent = 'Цель: ' + (c.goal || 'не указана');
+            
+            const statusEl = document.getElementById('detailStatus');
+            statusEl.textContent = c.status === 'active' ? 'Активен' : c.status === 'paused' ? 'На паузе' : 'Закончил';
+            statusEl.className = 'status-badge ' + (c.status === 'active' ? 'status-active' : c.status === 'paused' ? 'status-paused' : 'status-finished');
+            
+            document.getElementById('clientStatusEdit').value = c.status;
+
+            document.getElementById('nextWorkoutDate').value = c.nextWorkoutDate || '';
+            document.getElementById('nextWorkoutDisplay').textContent = c.nextWorkoutDate || 'не назначена';
+            document.getElementById('nextWorkoutDisplay').style.display = 'inline';
+            document.getElementById('nextWorkoutDate').style.display = 'inline-block';
+
+            document.getElementById('trainerNotes').value = '';
+            document.getElementById('clientSelect').value = id;
+
+            renderWorkouts();
+            renderCalories();
+            renderWater();
+            renderNotes();
+            renderHistory();
+            updateRings();
+            renderWeightChart();
+        }
+
+        function updateClientStatus() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            c.status = document.getElementById('clientStatusEdit').value;
+            saveAll();
+            renderClients();
+            switchClientById(currentClientId);
+        }
+
+        function saveNextWorkoutDate() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            c.nextWorkoutDate = document.getElementById('nextWorkoutDate').value;
+            document.getElementById('nextWorkoutDisplay').textContent = c.nextWorkoutDate || 'не назначена';
+            saveAll();
+        }
+
+        function deleteClient(id) {
+            if (!confirm('Удалить клиента?')) return;
+            allClients[currentTrainerId] = getClients().filter(c => c.id !== id);
+            if (currentClientId === id) closeDetails();
+            saveAll();
+            renderClients();
+        }
+
+        function closeDetails() {
+            document.getElementById('clientDetails').style.display = 'none';
+            document.getElementById('clientSelect').value = '';
+            currentClientId = null;
+            if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+        }
+
+        function saveNotes() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            const noteText = document.getElementById('trainerNotes').value.trim();
+            if (!noteText) return;
+            c.notes.push({ text: noteText, date: new Date().toLocaleDateString() });
+            document.getElementById('trainerNotes').value = '';
+            saveAll();
+            renderNotes();
+        }
+
+        function renderNotes() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            const list = document.getElementById('notesList');
+            list.innerHTML = '';
+            if (!c.notes || c.notes.length === 0) {
+                list.innerHTML = '<div class="note-item">Пока нет заметок</div>';
+                return;
+            }
+            [...c.notes].reverse().forEach(n => {
+                const div = document.createElement('div');
+                div.className = 'note-item';
+                div.innerHTML = `<span class="note-date">${n.date}</span>${n.text}`;
+                list.appendChild(div);
+            });
+        }
+
+        function addWorkout() {
+            const ex = document.getElementById('exercise').value;
+            const sets = document.getElementById('sets').value;
+            const reps = document.getElementById('reps').value;
+            const note = document.getElementById('workoutNote').value.trim();
+            if (!ex) return alert('Введите упражнение');
+            const c = getClients().find(cl => cl.id === currentClientId);
+            c.workouts.push({ ex, sets, reps, note, date: new Date().toLocaleDateString() });
+            saveAll();
+            renderWorkouts();
+            renderHistory();
+            updateRings();
+            document.getElementById('exercise').value = '';
+            document.getElementById('sets').value = '';
+            document.getElementById('reps').value = '';
+            document.getElementById('workoutNote').value = '';
+        }
+
+        function renderWorkouts() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            const list = document.getElementById('workoutList');
+            list.innerHTML = '';
+            c.workouts.forEach((w, i) => {
+                const li = document.createElement('li');
+                li.innerHTML = `<div><span>${w.ex}: ${w.sets}x${w.reps} (${w.date})</span>${w.note ? `<div class="workout-note">${w.note}</div>` : ''}</div>`;
+                const del = document.createElement('button');
+                del.textContent = 'X';
+                del.className = 'delete-btn';
+                del.onclick = () => { c.workouts.splice(i, 1); saveAll(); renderWorkouts(); renderHistory(); updateRings(); };
+                li.appendChild(del);
+                list.appendChild(li);
+            });
+        }
+
+        function addCalories() {
+            const inn = document.getElementById('caloriesIn').value;
+            const out = document.getElementById('caloriesOut').value;
+            if (!inn && !out) return;
+            const c = getClients().find(cl => cl.id === currentClientId);
+            c.calories.push({ inn: +inn || 0, out: +out || 0, date: new Date().toLocaleDateString() });
+            saveAll();
+            renderCalories();
+            renderHistory();
+            updateRings();
+            document.getElementById('caloriesIn').value = '';
+            document.getElementById('caloriesOut').value = '';
+        }
+
+        function renderCalories() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            document.getElementById('totalIn').textContent = c.calories.reduce((s, x) => s + x.inn, 0);
+            document.getElementById('totalOut').textContent = c.calories.reduce((s, x) => s + x.out, 0);
+        }
+
+        function addWater() {
+            const water = document.getElementById('waterInput').value;
+            if (!water) return;
+            const c = getClients().find(cl => cl.id === currentClientId);
+            c.water.push({ amount: +water, date: new Date().toLocaleDateString() });
+            saveAll();
+            renderWater();
+            renderHistory();
+            updateRings();
+            document.getElementById('waterInput').value = '';
+        }
+
+        function renderWater() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            document.getElementById('totalWater').textContent = c.water.reduce((s, x) => s + x.amount, 0);
+        }
+
+        function renderHistory() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            const list = document.getElementById('historyList');
+            list.innerHTML = '';
+            const events = [];
+            c.workouts.forEach(w => events.push({ date: w.date, text: `Тренировка: ${w.ex} ${w.sets}x${w.reps}${w.note ? ` (${w.note})` : ''}` }));
+            c.calories.forEach(cal => events.push({ date: cal.date, text: `Калории: съедено ${cal.inn}, сожжено ${cal.out}` }));
+            c.water.forEach(w => events.push({ date: w.date, text: `Вода: ${w.amount} мл` }));
+            c.weight.forEach(w => events.push({ date: w.date, text: `Вес: ${w.kg} кг` }));
+
+            events.sort((a, b) => {
+                const [d1, m1, y1] = a.date.split('.');
+                const [d2, m2, y2] = b.date.split('.');
+                return new Date(y2, m2 - 1, d2) - new Date(y1, m1 - 1, d1);
+            });
+
+            if (events.length === 0) {
+                list.innerHTML = '<div class="history-item">Пока нет записей</div>';
+                return;
+            }
+            events.forEach(e => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                div.innerHTML = `<span class="history-date">${e.date}</span>${e.text}`;
+                list.appendChild(div);
+            });
+        }
+
+        function updateRings() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            if (!c) return;
+            const wP = Math.min(Math.round((c.workouts.length / c.goalWorkouts) * 100), 100);
+            const cP = Math.min(Math.round((c.calories.reduce((s, x) => s + x.out, 0) / c.goalCalories) * 100), 100);
+            const waP = Math.min(Math.round((c.water.reduce((s, x) => s + x.amount, 0) / c.goalWater) * 100), 100);
+
+            document.getElementById('ringWorkouts').style.background = `conic-gradient(var(--cyan) ${wP}%, var(--bg-input) ${wP}%)`;
+            document.getElementById('ringCalories').style.background = `conic-gradient(var(--danger) ${cP}%, var(--bg-input) ${cP}%)`;
+            document.getElementById('ringWater').style.background = `conic-gradient(var(--accent) ${waP}%, var(--bg-input) ${waP}%)`;
+
+            document.getElementById('workoutsPercent').textContent = wP + '%';
+            document.getElementById('caloriesPercent').textContent = cP + '%';
+            document.getElementById('waterPercent').textContent = waP + '%';
+        }
+
+        function addWeight() {
+            const kg = document.getElementById('weightInput').value;
+            if (!kg) return;
+            const c = getClients().find(cl => cl.id === currentClientId);
+            c.weight.push({ kg: +kg, date: new Date().toLocaleDateString() });
+            document.getElementById('weightInput').value = '';
+            saveAll();
+            renderHistory();
+            renderWeightChart();
+        }
+
+        function renderWeightChart() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            if (!c || c.weight.length === 0) return;
+            
+            const ctx = document.getElementById('weightChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            const isLight = document.body.classList.contains('light-theme');
+            const textColor = isLight ? '#121212' : '#e0e0e0';
+            const gridColor = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)';
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: c.weight.map(w => w.date),
+                    datasets: [{
+                        label: 'Вес (кг)',
+                        data: c.weight.map(w => w.kg),
+                        borderColor: '#03dac6',
+                        backgroundColor: 'rgba(3, 218, 198, 0.2)',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: textColor } } },
+                    scales: {
+                        x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                        y: { ticks: { color: textColor }, grid: { color: gridColor } }
+                    }
+                }
+            });
+        }
+
+        function exportPDF() {
+            window.print();
+        }
+
+        function exportExcel() {
+            const c = getClients().find(cl => cl.id === currentClientId);
+            let csv = '\uFEFF'; // BOM для кодировки
+            csv += 'Тип;Дата;Описание\n';
+            c.workouts.forEach(w => csv += `Тренировка;${w.date};${w.ex} ${w.sets}x${w.reps}${w.note ? ' (' + w.note + ')' : ''}\n`);
+            c.calories.forEach(cal => csv += `Калории;${cal.date};Съедено: ${cal.inn}, Сожжено: ${cal.out}\n`);
+            c.water.forEach(w => csv += `Вода;${w.date};${w.amount} мл\n`);
+            c.weight.forEach(w => csv += `Вес;${w.date};${w.kg} кг\n`);
+            c.notes.forEach(n => csv += `Заметка;${n.date};${n.text}\n`);
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Отчет_${c.name}.csv`;
+            a.click();
+        }
+
+        if (!allClients[currentTrainerId]) allClients[currentTrainerId] = [];
+        renderTrainers();
+        renderClients();
+    </script>
+</body>
+</html>
